@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.env
+
+# Airflow
+.airflow/
+logs/
+
+# OS/IDE
+.DS_Store
+.vscode/

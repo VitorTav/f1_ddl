@@ -1,0 +1,38 @@
+import requests
+from typing import Dict, Any, Iterable, Optional
+from .config import settings
+
+class ErgastClient:
+    def __init__(self, primary: Optional[str] = None, fallback: Optional[str] = None, limit: Optional[int] = None):
+        self.primary = (primary or settings.api_base_primary).rstrip("/")
+        self.fallback = (fallback or settings.api_base_fallback).rstrip("/")
+        self.limit = limit or settings.api_limit
+        self.session = requests.Session()
+        self.session.headers.update({"User-Agent": "f1-etl/0.1"})
+
+    def _get(self, base: str, path: str, params: Dict[str, Any]) -> Dict[str, Any]:
+        url = f"{base}/{path.lstrip('/')}.json"
+        r = self.session.get(url, params=params, timeout=60)
+        r.raise_for_status()
+        return r.json()
+
+    def get(self, path: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        params = params or {}
+        try:
+            return self._get(self.primary, path, params)
+        except Exception:
+            return self._get(self.fallback, path, params)
+
+    def paginate(self, path: str, params: Optional[Dict[str, Any]] = None) -> Iterable[Dict[str, Any]]:
+        params = dict(params or {})
+        params.setdefault("limit", self.limit)
+        offset = 0
+        while True:
+            params["offset"] = offset
+            data = self.get(path, params)
+            mr = data.get("MRData", {})
+            total = int(mr.get("total", 0))
+            yield data
+            offset += params["limit"]
+            if offset >= total:
+                break
